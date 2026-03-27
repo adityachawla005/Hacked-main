@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>99 Time Lock</title>
+  <style>
+    body {
+      background: #0b0b0b;
+      color: white;
+      font-family: monospace;
+      text-align: center;
+      padding-top: 100px;
+    }
+
+    #clock {
+      font-size: 50px;
+      margin: 20px;
+    }
+
+    #clue {
+      display: none;
+      margin-top: 30px;
+      padding: 15px;
+      border: 1px solid #444;
+      max-width: 700px;
+      margin-left: auto;
+      margin-right: auto;
+      white-space: pre-wrap;
+    }
+
+    #status {
+      color: #aaa;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>99 Time Lock</h1>
+
+<div id="clock"></div>
+<div id="status">Clock stable.</div>
+<div id="clue"></div>
+
+<script>
+  let current = new Date();
+  let shown = "";
+  let currentStage = 0;
+
+  const clockEl = document.getElementById("clock");
+  const clueEl = document.getElementById("clue");
+  const statusEl = document.getElementById("status");
+
+  function format(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  async function check(dateStr) {
+    try {
+      const res = await fetch("/api/check", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ date: dateStr })
+      });
+
+      if (!res.ok) {
+        statusEl.textContent = `HTTP error: ${res.status}`;
+        return;
+      }
+
+      const data = await res.json();
+
+      if (!data.ok) {
+        statusEl.textContent = "Clock stable.";
+        return;
+      }
+
+      if (data.stage > currentStage) {
+        currentStage = data.stage;
+        clueEl.style.display = "block";
+        clueEl.textContent = data.clue;
+
+        if (data.stage === 1) {
+          statusEl.textContent = "This feels too modern.";
+        } else if (data.stage === 2) {
+          statusEl.textContent = "Legacy client accepted.";
+        } else if (data.stage === 3) {
+          statusEl.textContent = "Temporal anomaly accepted.";
+        }
+      }
+    } catch (err) {
+      console.error("Fetch failed:", err);
+      statusEl.textContent = "Connection issue.";
+    }
+  }
+
+  function tick() {
+    shown = format(current);
+    clockEl.textContent = shown;
+    check(shown);
+
+    current = new Date(current.getTime() + 86400000);
+  }
+
+  window.time = {
+    set: (y, m, d) => {
+      current = new Date(y, m - 1, d);
+    },
+    trigger: () => tick()
+  };
+
+  setInterval(tick, 1000);
+  tick();
+</script>
+
+</body>
+</html>
